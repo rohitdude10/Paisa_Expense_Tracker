@@ -81,6 +81,10 @@
             <article class="stat-card"><div class="stat-head"><span>Year to date</span><span class="stat-icon">↗</span></div><strong class="stat-value" id="stat-year">₹0</strong><small id="stat-year-note">Total for selected year</small></article>
             <article class="stat-card"><div class="stat-head"><span>Daily average</span><span class="stat-icon">⌁</span></div><strong class="stat-value" id="stat-average">₹0</strong><small>Based on selected month</small></article>
           </div>
+          <article class="panel budget-overview-panel">
+            <div class="panel-heading"><div><h2>Budget overview</h2><p class="muted">Category limits for the selected month</p></div><button class="text-button" data-goto="budgets">Manage budgets →</button></div>
+            <div id="dashboard-budget-summary" class="dashboard-budget-summary"><p class="muted tiny">No budgets set for this month.</p></div>
+          </article>
           <div class="dashboard-grid">
             <article class="panel chart-panel"><div class="panel-heading"><div><h2>Spending breakdown</h2><p class="muted">Where your money went this month</p></div><span class="pill" id="category-count">0 categories</span></div><div class="donut-wrap"><canvas id="category-chart" aria-label="Expense by category"></canvas><div class="donut-center"><strong id="donut-total">₹0</strong><small>Total spent</small></div></div><div id="category-legend" class="category-legend"></div></article>
             <article class="panel"><div class="panel-heading"><div><h2>Monthly trend</h2><p class="muted">Daily + recurring costs</p></div></div><div class="chart-box"><canvas id="trend-chart" aria-label="Monthly expense trend"></canvas></div></article>
@@ -90,7 +94,20 @@
 
         <section id="page-transactions" class="page">
           <div class="page-intro"><div><p class="eyebrow">YOUR ACTIVITY</p><h1>Transactions</h1><p class="muted">Everyday spending, all in one place.</p></div><button class="btn btn-primary" id="add-transaction">＋ Add expense</button></div>
-          <div class="panel"><div class="toolbar"><input id="transaction-search" type="search" placeholder="Search description or category"><input id="transaction-month" type="month" aria-label="Filter by month"><select id="transaction-category"><option value="">All categories</option></select></div><div id="transaction-list" class="transaction-list empty-state">No transactions found.</div></div>
+          <div class="panel">
+            <div class="toolbar transaction-toolbar">
+              <input id="transaction-search" type="search" placeholder="Search description, category, amount or payment method">
+              <label>From<input id="transaction-from" type="date" aria-label="Start date"></label>
+              <label>To<input id="transaction-to" type="date" aria-label="End date"></label>
+              <select id="transaction-category"><option value="">All categories</option></select>
+              <select id="transaction-payment"><option value="">All payment methods</option><option>UPI</option><option>Cash</option><option>Credit card</option><option>Debit card</option><option>Net banking</option><option>Other</option></select>
+              <input id="transaction-min" type="number" min="0" step="0.01" placeholder="Min amount ₹" aria-label="Minimum amount">
+              <input id="transaction-max" type="number" min="0" step="0.01" placeholder="Max amount ₹" aria-label="Maximum amount">
+              <button class="btn btn-secondary" id="clear-transaction-filters" type="button">Clear filters</button>
+            </div>
+            <p id="transaction-result-count" class="muted tiny transaction-result-count"></p>
+            <div id="transaction-list" class="transaction-list empty-state">No transactions found.</div>
+          </div>
         </section>
 
         <section id="page-recurring" class="page">
@@ -108,6 +125,8 @@
 
         <section id="page-budgets" class="page">
           <div class="page-intro"><div><p class="eyebrow">SPEND WITH INTENTION</p><h1>Budgets</h1><p class="muted">Set monthly limits and keep an eye on progress.</p></div><button class="btn btn-primary" id="add-budget">＋ Set budget</button></div>
+          <div class="budget-filter-row"><label class="inline-label">Budget month <input id="budget-month-filter" type="month"></label><span id="budget-month-total" class="pill">₹0 allocated</span></div>
+          <div id="budget-alert-summary" class="budget-alert-summary" aria-live="polite"></div>
           <div id="budget-list" class="budget-grid empty-state">No budgets set. Add a category limit to get started.</div>
         </section>
         <section id="page-profile" class="page">
@@ -159,7 +178,8 @@
 
   <dialog id="budget-dialog" class="modal">
     <form id="budget-form" method="dialog">
-      <div class="modal-head"><div><p class="eyebrow">MONTHLY LIMIT</p><h2>Set a budget</h2></div><button type="button" class="icon-btn close-modal">×</button></div>
+      <div class="modal-head"><div><p class="eyebrow">MONTHLY LIMIT</p><h2 id="budget-modal-title">Set a budget</h2></div><button type="button" class="icon-btn close-modal">×</button></div>
+      <input type="hidden" id="budget-id">
       <label>Category<select id="budget-category" required></select></label>
       <div class="form-grid"><label>Monthly limit (₹)<input id="budget-limit" type="number" min="1" step="0.01" required></label><label>Month<input id="budget-month" type="month" required></label></div>
       <div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save budget</button></div>
