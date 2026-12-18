@@ -47,6 +47,7 @@
         <button class="nav-link" data-page="recurring"><span>⟳</span> Recurring expenses</button>
         <button class="nav-link" data-page="reports"><span>▥</span> Reports</button>
         <button class="nav-link" data-page="budgets"><span>◎</span> Budgets</button>
+        <button class="nav-link" data-page="profile"><span>♙</span> My profile</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="side-tip"><span class="tip-icon">✦</span><strong>Small steps add up.</strong><p>Review your spending regularly to make your money work better.</p></div>
@@ -108,6 +109,25 @@
         <section id="page-budgets" class="page">
           <div class="page-intro"><div><p class="eyebrow">SPEND WITH INTENTION</p><h1>Budgets</h1><p class="muted">Set monthly limits and keep an eye on progress.</p></div><button class="btn btn-primary" id="add-budget">＋ Set budget</button></div>
           <div id="budget-list" class="budget-grid empty-state">No budgets set. Add a category limit to get started.</div>
+        </section>
+        <section id="page-profile" class="page">
+          <div class="page-intro"><div><p class="eyebrow">YOUR ACCOUNT</p><h1>My profile</h1><p class="muted">Manage your personal details and financial preferences.</p></div><span class="pill" id="profile-member-since">Account</span></div>
+          <div class="profile-layout">
+            <article class="panel profile-summary"><div class="profile-avatar" id="profile-avatar">P</div><h2 id="profile-display-name">Your profile</h2><p class="muted" id="profile-email">—</p><span class="badge" id="profile-verification">Email account</span><div class="profile-summary-meta"><span>Account ID</span><code id="profile-user-id">—</code></div></article>
+            <form id="profile-form" class="panel profile-form">
+              <div class="panel-heading"><div><h2>Personal information</h2><p class="muted">Your profile is private to your account.</p></div></div>
+              <div class="form-grid"><label>Full name<input id="profile-name" maxlength="100" placeholder="Your name" autocomplete="name"></label><label>Phone number<input id="profile-phone" type="tel" maxlength="25" placeholder="Optional" autocomplete="tel"></label></div>
+              <div class="panel-heading profile-subheading"><div><h2>Financial preferences</h2><p class="muted">Optional values for your personal planning.</p></div></div>
+              <div class="form-grid"><label>Monthly income (₹)<input id="profile-income" type="number" min="0" step="0.01" placeholder="e.g. 80000"></label><label>Monthly spending budget (₹)<input id="profile-budget" type="number" min="0" step="0.01" placeholder="e.g. 30000"></label></div>
+              <div class="form-grid"><label>Monthly savings goal (₹)<input id="profile-savings" type="number" min="0" step="0.01" placeholder="e.g. 10000"></label><label>Currency<select id="profile-currency" disabled><option value="INR">INR — Indian Rupee (₹)</option></select></label></div>
+              <div class="form-grid"><label>Appearance<select id="profile-theme"><option value="dark">Dark theme</option><option value="light">Light theme</option></select></label><label>Email address<input id="profile-email-input" type="email" disabled></label></div>
+              <div class="modal-actions"><button class="btn btn-primary" type="submit" id="save-profile">Save profile</button></div>
+            </form>
+          </div>
+          <div class="profile-bottom-grid">
+            <article class="panel"><div class="panel-heading"><div><h2>Account security</h2><p class="muted">Password and sign-in controls.</p></div></div><p class="profile-help">Send a password reset link to your registered email address.</p><button class="btn btn-secondary" id="profile-reset-password" type="button">Send password reset email</button></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Your data</h2><p class="muted">Keep a portable copy of your records.</p></div></div><p class="profile-help">Download your expenses, recurring items and budgets as a JSON backup.</p><button class="btn btn-secondary" id="profile-backup" type="button">↓ Download JSON backup</button></article>
+          </div>
         </section>
       </div>
       <footer class="footer">Paisa · Your personal finance space <span>Data securely stored in your Supabase project</span></footer>

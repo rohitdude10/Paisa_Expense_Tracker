@@ -13,7 +13,7 @@ const monthNow = () => isoToday().slice(0,7);
 const yearNow = () => Number(isoToday().slice(0,4));
 const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
 const escapeHtml = (s="") => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let supabase = null, user = null, expenses = [], recurring = [], budgets = [];
+let supabase = null, user = null, expenses = [], recurring = [], budgets = [], profile = null;
 let categoryChart = null, trendChart = null, annualChart = null, annualCategoryChart = null;
 let authMode = "signin", activePage = "dashboard";
 
@@ -23,7 +23,7 @@ function initTheme(){setTheme(localStorage.getItem("paisa-theme")||"dark");}
 function fillCategorySelect(id, all=false){const select=$(id);if(!select)return;select.innerHTML=(all?'<option value="">All categories</option>':"")+CATEGORIES.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");}
 function setAuthMessage(msg,error=true){$("auth-message").textContent=msg;$("auth-message").style.color=error?"var(--danger)":"var(--accent)";}
 function showAuth(){ $("auth-view").classList.remove("hidden");$("app-view").classList.add("hidden"); }
-function showApp(){ $("auth-view").classList.add("hidden");$("app-view").classList.remove("hidden");$("user-avatar").textContent=(user?.email||"P").slice(0,1).toUpperCase(); }
+function showApp(){ $("auth-view").classList.add("hidden");$("app-view").classList.remove("hidden");const label=profile?.display_name||user?.email||"P";$("user-avatar").textContent=label.trim().slice(0,1).toUpperCase(); }
 function setAuthMode(mode){authMode=mode;$("auth-title").textContent=mode==="signin"?"Take control of your money.":"Create your Paisa account."; $("auth-submit").textContent=mode==="signin"?"Sign in":"Create account";$("auth-toggle").textContent=mode==="signin"?"New here? Create an account":"Already have an account? Sign in";$("auth-password").autocomplete=mode==="signin"?"current-password":"new-password";setAuthMessage("");}
 
 async function initSupabase(){
@@ -45,14 +45,18 @@ async function enterApp(){
 }
 async function loadAll(){
   $("sync-state").textContent="● Syncing with cloud…";
-  const [e,r,b]=await Promise.all([
+  const [e,r,b,p]=await Promise.all([
     supabase.from("expenses").select("*").order("expense_date",{ascending:false}).limit(10000),
     supabase.from("recurring_expenses").select("*").order("created_at",{ascending:false}),
-    supabase.from("budgets").select("*").order("month",{ascending:false})
+    supabase.from("budgets").select("*").order("month",{ascending:false}),
+    supabase.from("profiles").select("*").eq("id",user.id).maybeSingle()
   ]);
-  const error=e.error||r.error||b.error;
+  const error=e.error||r.error||b.error||p.error;
   if(error){toast(error.message,true);$("sync-state").textContent="● Sync issue";return;}
-  expenses=e.data||[];recurring=r.data||[];budgets=b.data||[];$("sync-state").textContent="● Synced with cloud";
+  expenses=e.data||[];recurring=r.data||[];budgets=b.data||[];
+  profile=p.data||{id:user.id,display_name:user.user_metadata?.full_name||"",phone:null,currency:"INR",monthly_income:null,monthly_budget:null,savings_goal:null,theme:localStorage.getItem("paisa-theme")||"dark"};
+  if(!p.data){const {error:pe}=await supabase.from("profiles").upsert(profile,{onConflict:"id"});if(pe)toast(`Profile setup: ${pe.message}`,true);}
+  setTheme(profile.theme||"dark");renderProfile();$("sync-state").textContent="● Synced with cloud";
 }
 function activeRecurring(){return recurring.filter(x=>x.is_active);}
 function recurringMonthlyTotal(){return activeRecurring().reduce((sum,r)=>sum+(Number(r.amount)/(r.frequency==="annual"?12:1)),0);}
@@ -111,8 +115,30 @@ function renderBudgets(){
  list.classList.toggle("empty-state",!items.length);
  list.innerHTML=items.length?items.map(b=>{const spent=expenses.filter(e=>e.expense_date.startsWith(month)&&e.category===b.category).reduce((s,e)=>s+Number(e.amount),0),pct=spent/Number(b.monthly_limit)*100;return `<article class="budget-card"><div class="budget-top"><strong>${escapeHtml(b.category)}</strong><span class="badge">${Math.round(pct)}% used</span></div><div class="recurring-amount">${money(spent)} <span class="subtle-line">of ${money(b.monthly_limit)}</span></div><div class="budget-progress"><span class="${pct>100?"over":""}" style="width:${Math.min(pct,100)}%"></span></div><p class="subtle-line">${pct>100?`Over budget by ${money(spent-b.monthly_limit)}`:`${money(Math.max(0,b.monthly_limit-spent))} remaining`}</p><div class="row-actions" style="margin-top:12px"><button class="mini-btn" data-delete-budget="${b.id}">Delete</button></div></article>`;}).join():"No budgets for this month. Set a category limit to get started.";
 }
+function renderProfile(){
+  if(!user)return;
+  const name=profile?.display_name||"Add your name";
+  $("profile-display-name").textContent=name;$("profile-email").textContent=user.email||"";$("profile-email-input").value=user.email||"";
+  $("profile-name").value=profile?.display_name||"";$("profile-phone").value=profile?.phone||"";
+  $("profile-income").value=profile?.monthly_income??"";$("profile-budget").value=profile?.monthly_budget??"";$("profile-savings").value=profile?.savings_goal??"";
+  $("profile-currency").value="INR";$("profile-theme").value=profile?.theme||"dark";
+  $("profile-avatar").textContent=(profile?.display_name||user.email||"P").trim().slice(0,1).toUpperCase();
+  $("profile-verification").textContent=user.email_confirmed_at?"Email verified":"Email verification pending";
+  $("profile-member-since").textContent=`Joined ${new Date(user.created_at).toLocaleDateString("en-IN",{month:"short",year:"numeric"})}`;
+  $("profile-user-id").textContent=user.id;
+}
+async function saveProfile(event){
+  event.preventDefault();
+  const payload={id:user.id,display_name:$("profile-name").value.trim()||null,phone:$("profile-phone").value.trim()||null,currency:"INR",
+    monthly_income:$("profile-income").value===""?null:Number($("profile-income").value),monthly_budget:$("profile-budget").value===""?null:Number($("profile-budget").value),
+    savings_goal:$("profile-savings").value===""?null:Number($("profile-savings").value),theme:$("profile-theme").value,updated_at:new Date().toISOString()};
+  if([payload.monthly_income,payload.monthly_budget,payload.savings_goal].some(v=>v!==null&&(!Number.isFinite(v)||v<0))){toast("Financial amounts must be zero or greater.",true);return;}
+  $("save-profile").disabled=true;const {data,error}=await supabase.from("profiles").upsert(payload,{onConflict:"id"}).select().single();$("save-profile").disabled=false;
+  if(error){toast(error.message,true);return;}profile=data;setTheme(profile.theme||"dark");showApp();renderProfile();toast("Profile saved successfully.");
+}
+async function sendPasswordReset(){if(!user?.email)return;const {error}=await supabase.auth.resetPasswordForEmail(user.email,{redirectTo:window.location.origin+window.location.pathname});if(error){toast(error.message,true);return;}toast("Password reset email sent. Check your inbox.");}
 function renderAll(){renderDashboard();renderTransactionPage();renderRecurring();renderReports();renderBudgets();}
-function navigate(page){activePage=page;document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${page}`));document.querySelectorAll(".nav-link[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Overview",transactions:"Transactions",recurring:"Recurring expenses",reports:"Reports",budgets:"Budgets"};$("page-heading").textContent=names[page]||"Overview";$("sidebar").classList.remove("open");}
+function navigate(page){activePage=page;document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${page}`));document.querySelectorAll(".nav-link[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Overview",transactions:"Transactions",recurring:"Recurring expenses",reports:"Reports",budgets:"Budgets",profile:"My profile"};$("page-heading").textContent=names[page]||"Overview";$("sidebar").classList.remove("open");}
 function openDialog(id){$(id).showModal();}
 function closeDialogs(){document.querySelectorAll("dialog").forEach(d=>d.close());}
 function resetExpenseForm(){ $("expense-form").reset();$("expense-id").value="";$("expense-date").value=isoToday();$("expense-modal-title").textContent="Add expense";}
@@ -135,9 +161,10 @@ function initYears(){const years=new Set([yearNow(),...expenses.map(e=>Number(e.
 $("auth-toggle").addEventListener("click",()=>setAuthMode(authMode==="signin"?"signup":"signin"));
 $("auth-form").addEventListener("submit",async e=>{e.preventDefault();if(!supabase){setAuthMessage("Configure Supabase in js/config.js first.");return;}const email=$("auth-email").value.trim(),password=$("auth-password").value;$("auth-submit").disabled=true;setAuthMessage("Please wait…",false);const result=authMode==="signin"?await supabase.auth.signInWithPassword({email,password}):await supabase.auth.signUp({email,password});$("auth-submit").disabled=false;if(result.error){setAuthMessage(result.error.message);return;}if(authMode==="signup"&&!result.data.session){setAuthMessage("Account created. Check your email to confirm, then sign in.",false);}else{setAuthMessage("Signed in successfully.",false);}});
 $("signout-btn").addEventListener("click",async()=>{await supabase.auth.signOut();});
-$("theme-toggle").addEventListener("click",()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
+$("theme-toggle").addEventListener("click",async()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";setTheme(next);if(user&&profile){profile.theme=next;const {error}=await supabase.from("profiles").upsert({id:user.id,theme:next},{onConflict:"id"});if(error)toast(`Theme saved locally; cloud sync failed: ${error.message}`,true);}});
+$("profile-form").addEventListener("submit",saveProfile);$("profile-reset-password").addEventListener("click",sendPasswordReset);$("profile-backup").addEventListener("click",downloadBackup);
 $("mobile-menu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-document.querySelectorAll(".nav-link[data-page]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+document.querySelectorAll(".nav-link[data-page]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));$("user-avatar").addEventListener("click",()=>navigate("profile"));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
 $("quick-add").addEventListener("click",()=>{resetExpenseForm();openDialog("expense-dialog");});
 $("add-transaction").addEventListener("click",()=>{resetExpenseForm();openDialog("expense-dialog");});

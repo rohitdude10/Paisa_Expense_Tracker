@@ -114,3 +114,18 @@ Annual report totals = actual transactions in the selected year + recurring allo
 - The annual recurring model assumes a recurring item remains active once its start date has arrived; there is no end-date field yet.
 - Monthly budget progress currently compares actual daily transactions in that category against the limit; recurring allocations are shown in reports but not included in budget utilization.
 - JSON restore is additive and does not deduplicate transaction IDs.
+
+
+## Profile feature upgrade
+
+The app now includes a **My profile** page with editable name and phone, optional monthly income/budget/savings goal, saved light/dark preference, email verification status, account creation date, password-reset email, and JSON backup shortcut. Currency remains INR so existing transaction values are not reinterpreted.
+
+### Upgrade an existing Supabase project
+
+1. Open Supabase Dashboard → SQL Editor.
+2. Open `supabase/profile_upgrade.sql` from this project.
+3. Paste and run the complete SQL script.
+4. Deploy the updated project files to GitHub Pages.
+5. Sign out and sign in again, then open **My profile** from the sidebar.
+
+Do not put a Supabase service-role key in frontend code. The profile table must retain RLS policies restricting `id` to `auth.uid()`.
