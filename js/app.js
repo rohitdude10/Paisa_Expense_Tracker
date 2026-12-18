@@ -1,0 +1,164 @@
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
+
+const $ = (id) => document.getElementById(id);
+const CATEGORIES = ["Food & dining","Groceries","Transport","Shopping","Housing / rent","Utilities","Health","Entertainment","Travel","Education","Personal care","Insurance","Other"];
+const CATEGORY_META = {
+  "Food & dining":["🍜","#68b9a0"],"Groceries":["🛒","#e9b45c"],"Transport":["🚕","#6e9ee8"],"Shopping":["🛍️","#c18be6"],
+  "Housing / rent":["🏠","#7d9aaf"],"Utilities":["💡","#e58b72"],"Health":["💊","#e77e9a"],"Entertainment":["🎬","#b49ae8"],
+  "Travel":["✈️","#6ebdc8"],"Education":["📚","#a7bd72"],"Personal care":["🧴","#d59b76"],"Insurance":["🛡️","#7fa6cf"],"Other":["✦","#9aa8b8"]
+};
+const money = (n) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0);
+const isoToday = () => new Date().toLocaleDateString("en-CA");
+const monthNow = () => isoToday().slice(0,7);
+const yearNow = () => Number(isoToday().slice(0,4));
+const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+const escapeHtml = (s="") => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let supabase = null, user = null, expenses = [], recurring = [], budgets = [];
+let categoryChart = null, trendChart = null, annualChart = null, annualCategoryChart = null;
+let authMode = "signin", activePage = "dashboard";
+
+function toast(message, error=false){const el=document.createElement("div");el.className="toast"+(error?" error":"");el.textContent=message;$("toast-region").append(el);setTimeout(()=>el.remove(),3600);}
+function setTheme(theme){document.documentElement.dataset.theme=theme;localStorage.setItem("paisa-theme",theme);$("theme-toggle").textContent=theme==="dark"?"☼":"☾";}
+function initTheme(){setTheme(localStorage.getItem("paisa-theme")||"dark");}
+function fillCategorySelect(id, all=false){const select=$(id);if(!select)return;select.innerHTML=(all?'<option value="">All categories</option>':"")+CATEGORIES.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");}
+function setAuthMessage(msg,error=true){$("auth-message").textContent=msg;$("auth-message").style.color=error?"var(--danger)":"var(--accent)";}
+function showAuth(){ $("auth-view").classList.remove("hidden");$("app-view").classList.add("hidden"); }
+function showApp(){ $("auth-view").classList.add("hidden");$("app-view").classList.remove("hidden");$("user-avatar").textContent=(user?.email||"P").slice(0,1).toUpperCase(); }
+function setAuthMode(mode){authMode=mode;$("auth-title").textContent=mode==="signin"?"Take control of your money.":"Create your Paisa account."; $("auth-submit").textContent=mode==="signin"?"Sign in":"Create account";$("auth-toggle").textContent=mode==="signin"?"New here? Create an account":"Already have an account? Sign in";$("auth-password").autocomplete=mode==="signin"?"current-password":"new-password";setAuthMessage("");}
+
+async function initSupabase(){
+  if(!window.supabase){setAuthMessage("Supabase library could not load. Check your internet connection.");return;}
+  if(SUPABASE_URL.includes("YOUR_")||SUPABASE_PUBLISHABLE_KEY.includes("YOUR_")){setAuthMessage("Setup required: add your Supabase URL and publishable key in js/config.js.");return;}
+  const {createClient}=window.supabase;
+  supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const {data:{session},error}=await supabase.auth.getSession();
+  if(error){setAuthMessage(error.message);return;}
+  if(session){user=session.user;await enterApp();}
+  else showAuth();
+  supabase.auth.onAuthStateChange((_event,session)=>{setTimeout(async()=>{if(session){user=session.user;await enterApp();}else{user=null;showAuth();}},0);});
+}
+
+async function enterApp(){
+  showApp();$("today-label").textContent=new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"}).toUpperCase();
+  $("dashboard-month").value=monthNow();$("transaction-month").value="";
+  await loadAll();renderAll();
+}
+async function loadAll(){
+  $("sync-state").textContent="● Syncing with cloud…";
+  const [e,r,b]=await Promise.all([
+    supabase.from("expenses").select("*").order("expense_date",{ascending:false}).limit(10000),
+    supabase.from("recurring_expenses").select("*").order("created_at",{ascending:false}),
+    supabase.from("budgets").select("*").order("month",{ascending:false})
+  ]);
+  const error=e.error||r.error||b.error;
+  if(error){toast(error.message,true);$("sync-state").textContent="● Sync issue";return;}
+  expenses=e.data||[];recurring=r.data||[];budgets=b.data||[];$("sync-state").textContent="● Synced with cloud";
+}
+function activeRecurring(){return recurring.filter(x=>x.is_active);}
+function recurringMonthlyTotal(){return activeRecurring().reduce((sum,r)=>sum+(Number(r.amount)/(r.frequency==="annual"?12:1)),0);}
+function recurringForMonth(month){return activeRecurring().filter(r=>r.start_date<=`${month}-31`).reduce((sum,r)=>sum+(Number(r.amount)/(r.frequency==="annual"?12:1)),0);}
+function dailyForMonth(month){return expenses.filter(e=>e.expense_date?.startsWith(month)).reduce((s,e)=>s+Number(e.amount),0);}
+function totalForMonth(month){return dailyForMonth(month)+recurringForMonth(month);}
+function categoryTotalsForMonth(month){const map={};expenses.filter(e=>e.expense_date?.startsWith(month)).forEach(e=>map[e.category]=(map[e.category]||0)+Number(e.amount));activeRecurring().forEach(r=>{if(r.start_date<=`${month}-31`)map[r.category]=(map[r.category]||0)+Number(r.amount)/(r.frequency==="annual"?12:1);});return map;}
+function yearMonthlyTotals(year){return Array.from({length:12},(_,i)=>{const m=`${year}-${String(i+1).padStart(2,"0")}`;return totalForMonth(m);});}
+function yearCategoryTotals(year){const map={};expenses.filter(e=>e.expense_date?.startsWith(String(year))).forEach(e=>map[e.category]=(map[e.category]||0)+Number(e.amount));activeRecurring().forEach(r=>{const startYear=Number(r.start_date.slice(0,4));for(let y=Math.max(year,startYear);y<=year;y++){if(y===year)map[r.category]=(map[r.category]||0)+Number(r.amount)*(r.frequency==="annual"?1:12);}});return map;}
+function chartColors(){return CATEGORIES.map(c=>CATEGORY_META[c][1]);}
+function chartDefaults(){return {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label||ctx.dataset.label}: ${money(ctx.raw)}`}}}};}
+function renderDashboard(){
+  const month=$("dashboard-month").value||monthNow(),today=isoToday(),year=Number(month.slice(0,4));
+  const monthTotal=totalForMonth(month),yearTotal=yearMonthlyTotals(year).reduce((a,b)=>a+b,0);
+  $("stat-month").textContent=money(monthTotal);$("stat-today").textContent=money(expenses.filter(e=>e.expense_date===today).reduce((s,e)=>s+Number(e.amount),0));
+  $("stat-year").textContent=money(yearTotal);const days=new Date(year,Number(month.slice(5,7)),0).getDate();$("stat-average").textContent=money(monthTotal/days);
+  $("stat-month-note").textContent=`${money(dailyForMonth(month))} daily · ${money(recurringForMonth(month))} recurring allocation`;
+  $("stat-year-note").textContent=`${year} total including recurring allocation`;
+  const totals=categoryTotalsForMonth(month),labels=Object.keys(totals).filter(k=>totals[k]>0),values=labels.map(k=>totals[k]);
+  $("donut-total").textContent=money(monthTotal);$("category-count").textContent=`${labels.length} categories`;
+  if(categoryChart)categoryChart.destroy();
+  categoryChart=new Chart($("category-chart"),{type:"doughnut",data:{labels,datasets:[{data:values,backgroundColor:labels.map(k=>CATEGORY_META[k]?.[1]||"#9aa8b8"),borderWidth:0,hoverOffset:7}]},options:{...chartDefaults(),cutout:"76%",plugins:{...chartDefaults().plugins,tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${money(ctx.raw)}`}}}}});
+  $("category-legend").innerHTML=labels.map((k,i)=>`<div class="legend-item"><i class="legend-dot" style="background:${CATEGORY_META[k]?.[1]||"#9aa8b8"}"></i><span>${escapeHtml(k)}</span><b>${Math.round(values[i]/(monthTotal||1)*100)}%</b></div>`).join("")||'<p class="muted tiny">No spending recorded for this month.</p>';
+  const daily=Array.from({length:days},(_,i)=>expenses.filter(e=>e.expense_date===`${month}-${String(i+1).padStart(2,"0")}`).reduce((s,e)=>s+Number(e.amount),0));
+  const cumulativeRecurring=recurringForMonth(month)/days;
+  if(trendChart)trendChart.destroy();
+  trendChart=new Chart($("trend-chart"),{type:"line",data:{labels:Array.from({length:days},(_,i)=>i+1),datasets:[{label:"Daily transactions",data:daily,borderColor:"#65c99b",backgroundColor:"rgba(101,201,155,.12)",fill:true,tension:.35,pointRadius:2},{label:"Recurring daily allocation",data:Array(days).fill(cumulativeRecurring),borderColor:"#e9b45c",borderDash:[5,5],pointRadius:0,tension:0}]},options:{...chartDefaults(),scales:{x:{grid:{display:false},ticks:{color:"#91a0b5",maxTicksLimit:8}},y:{grid:{color:"rgba(145,160,181,.12)"},ticks:{color:"#91a0b5",callback:v=>money(v)}}}}});
+  renderTransactions($("recent-list"),expenses.slice(0,5),false);
+}
+function transactionHTML(e,actions=true){
+ const meta=CATEGORY_META[e.category]||["✦","#9aa8b8"];
+ return `<div class="transaction-row"><div class="category-icon">${meta[0]}</div><div><div class="transaction-name">${escapeHtml(e.description||e.category)}</div><div class="transaction-meta">${escapeHtml(e.category)} · ${new Date(e.expense_date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})} · ${escapeHtml(e.payment_method||"")}</div></div><div class="transaction-amount">−${money(e.amount)}</div>${actions?`<div class="row-actions"><button class="mini-btn" data-edit-expense="${e.id}">Edit</button><button class="mini-btn" data-delete-expense="${e.id}">Delete</button></div>`:""}</div>`;
+}
+function renderTransactions(container,items,actions=true){container.classList.toggle("empty-state",items.length===0);container.innerHTML=items.length?items.map(e=>transactionHTML(e,actions)).join():"No transactions found.";}
+function renderTransactionPage(){
+ const q=$("transaction-search").value.toLowerCase(),m=$("transaction-month").value,c=$("transaction-category").value;
+ const items=expenses.filter(e=>(!m||e.expense_date.startsWith(m))&&(!c||e.category===c)&&(!q||`${e.description||""} ${e.category}`.toLowerCase().includes(q)));
+ renderTransactions($("transaction-list"),items,true);
+}
+function renderRecurring(){
+ const list=$("recurring-list");list.classList.toggle("empty-state",!recurring.length);
+ list.innerHTML=recurring.length?recurring.map(r=>`<article class="recurring-card"><div class="recurring-top"><div><strong>${escapeHtml(r.name)}</strong><p class="subtle-line">${escapeHtml(r.category)} · ${r.frequency==="annual"?"Annual":"Monthly"}</p></div><span class="badge">${r.is_active?"Active":"Paused"}</span></div><div class="recurring-amount">${money(r.amount)}<span class="subtle-line"> / ${r.frequency==="annual"?"year":"month"}</span></div><p class="subtle-line">Monthly equivalent: ${money(Number(r.amount)/(r.frequency==="annual"?12:1))}</p><div class="row-actions" style="margin-top:14px"><button class="mini-btn" data-edit-recurring="${r.id}">Edit</button><button class="mini-btn" data-toggle-recurring="${r.id}">${r.is_active?"Pause":"Activate"}</button><button class="mini-btn" data-delete-recurring="${r.id}">Delete</button></div></article>`).join():"No recurring expenses added yet.";
+}
+function renderReports(){
+ const year=Number($("report-year").value||yearNow()),months=yearMonthlyTotals(year),total=months.reduce((a,b)=>a+b,0),high=Math.max(...months),highIndex=months.indexOf(high);
+ $("report-total").textContent=money(total);$("report-average").textContent=money(total/12);$("report-high").textContent=high?money(high):"—";$("report-high-note").textContent=high?new Date(year,highIndex,1).toLocaleDateString("en-IN",{month:"long"}):"No spending yet";
+ if(annualChart)annualChart.destroy();
+ annualChart=new Chart($("annual-chart"),{type:"bar",data:{labels:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],datasets:[{label:"Expenses",data:months,backgroundColor:"#65c99b",borderRadius:7,maxBarThickness:28}]},options:{...chartDefaults(),scales:{x:{grid:{display:false},ticks:{color:"#91a0b5"}},y:{grid:{color:"rgba(145,160,181,.12)"},ticks:{color:"#91a0b5",callback:v=>money(v)}}}}});
+ const cats=yearCategoryTotals(year),labels=Object.keys(cats).filter(k=>cats[k]>0),vals=labels.map(k=>cats[k]);
+ if(annualCategoryChart)annualCategoryChart.destroy();
+ annualCategoryChart=new Chart($("annual-category-chart"),{type:"doughnut",data:{labels,datasets:[{data:vals,backgroundColor:labels.map(k=>CATEGORY_META[k]?.[1]||"#9aa8b8"),borderWidth:0}]},options:{...chartDefaults(),cutout:"68%"}});
+ $("monthly-summary").innerHTML=months.map((v,i)=>{const m=`${year}-${String(i+1).padStart(2,"0")}`,daily=dailyForMonth(m),rec=recurringForMonth(m);return `<tr><td>${new Date(year,i,1).toLocaleDateString("en-IN",{month:"long"})}</td><td>${money(daily)}</td><td>${money(rec)}</td><td>${money(v)}</td></tr>`;}).join("");
+}
+function renderBudgets(){
+ const month=monthNow(),list=$("budget-list"),items=budgets.filter(b=>b.month===month);
+ list.classList.toggle("empty-state",!items.length);
+ list.innerHTML=items.length?items.map(b=>{const spent=expenses.filter(e=>e.expense_date.startsWith(month)&&e.category===b.category).reduce((s,e)=>s+Number(e.amount),0),pct=spent/Number(b.monthly_limit)*100;return `<article class="budget-card"><div class="budget-top"><strong>${escapeHtml(b.category)}</strong><span class="badge">${Math.round(pct)}% used</span></div><div class="recurring-amount">${money(spent)} <span class="subtle-line">of ${money(b.monthly_limit)}</span></div><div class="budget-progress"><span class="${pct>100?"over":""}" style="width:${Math.min(pct,100)}%"></span></div><p class="subtle-line">${pct>100?`Over budget by ${money(spent-b.monthly_limit)}`:`${money(Math.max(0,b.monthly_limit-spent))} remaining`}</p><div class="row-actions" style="margin-top:12px"><button class="mini-btn" data-delete-budget="${b.id}">Delete</button></div></article>`;}).join():"No budgets for this month. Set a category limit to get started.";
+}
+function renderAll(){renderDashboard();renderTransactionPage();renderRecurring();renderReports();renderBudgets();}
+function navigate(page){activePage=page;document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${page}`));document.querySelectorAll(".nav-link[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Overview",transactions:"Transactions",recurring:"Recurring expenses",reports:"Reports",budgets:"Budgets"};$("page-heading").textContent=names[page]||"Overview";$("sidebar").classList.remove("open");}
+function openDialog(id){$(id).showModal();}
+function closeDialogs(){document.querySelectorAll("dialog").forEach(d=>d.close());}
+function resetExpenseForm(){ $("expense-form").reset();$("expense-id").value="";$("expense-date").value=isoToday();$("expense-modal-title").textContent="Add expense";}
+function editExpense(id){const e=expenses.find(x=>x.id===id);if(!e)return; $("expense-id").value=e.id;$("expense-amount").value=e.amount;$("expense-category").value=e.category;$("expense-date").value=e.expense_date;$("expense-payment").value=e.payment_method||"UPI";$("expense-description").value=e.description||"";$("expense-modal-title").textContent="Edit expense";openDialog("expense-dialog");}
+async function saveExpense(event){event.preventDefault();const id=$("expense-id").value,payload={user_id:user.id,amount:Number($("expense-amount").value),category:$("expense-category").value,expense_date:$("expense-date").value,payment_method:$("expense-payment").value,description:$("expense-description").value.trim()||null};const q=id?supabase.from("expenses").update(payload).eq("id",id):supabase.from("expenses").insert(payload);const {error}=await q;if(error){toast(error.message,true);return;}closeDialogs();await loadAll();renderAll();toast(id?"Expense updated":"Expense saved to cloud");}
+async function deleteExpense(id){if(!confirm("Delete this expense? This cannot be undone."))return;const {error}=await supabase.from("expenses").delete().eq("id",id);if(error){toast(error.message,true);return;}await loadAll();renderAll();toast("Expense deleted");}
+function editRecurring(id){const r=recurring.find(x=>x.id===id);if(!r)return;$("recurring-id").value=r.id;$("recurring-name").value=r.name;$("recurring-amount").value=r.amount;$("recurring-frequency").value=r.frequency;$("recurring-category").value=r.category;$("recurring-start").value=r.start_date;$("recurring-active").checked=r.is_active;$("recurring-modal-title").textContent="Edit recurring expense";openDialog("recurring-dialog");}
+async function saveRecurring(event){event.preventDefault();const id=$("recurring-id").value,payload={user_id:user.id,name:$("recurring-name").value.trim(),amount:Number($("recurring-amount").value),frequency:$("recurring-frequency").value,category:$("recurring-category").value,start_date:$("recurring-start").value,is_active:$("recurring-active").checked};const q=id?supabase.from("recurring_expenses").update(payload).eq("id",id):supabase.from("recurring_expenses").insert(payload);const {error}=await q;if(error){toast(error.message,true);return;}closeDialogs();await loadAll();renderAll();toast("Recurring expense saved");}
+async function toggleRecurring(id){const r=recurring.find(x=>x.id===id);if(!r)return;const {error}=await supabase.from("recurring_expenses").update({is_active:!r.is_active}).eq("id",id);if(error){toast(error.message,true);return;}await loadAll();renderAll();}
+async function deleteRecurring(id){if(!confirm("Delete this recurring expense?"))return;const {error}=await supabase.from("recurring_expenses").delete().eq("id",id);if(error){toast(error.message,true);return;}await loadAll();renderAll();toast("Recurring expense deleted");}
+async function saveBudget(event){event.preventDefault();const payload={user_id:user.id,category:$("budget-category").value,monthly_limit:Number($("budget-limit").value),month:$("budget-month").value};const {error}=await supabase.from("budgets").upsert(payload,{onConflict:"user_id,category,month"});if(error){toast(error.message,true);return;}closeDialogs();await loadAll();renderAll();toast("Budget saved");}
+async function deleteBudget(id){if(!confirm("Delete this budget?"))return;const {error}=await supabase.from("budgets").delete().eq("id",id);if(error){toast(error.message,true);return;}await loadAll();renderAll();}
+function download(filename,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+function backupData(){return {app:"Paisa Expense Tracker",version:1,exported_at:new Date().toISOString(),currency:"INR",expenses,recurring_expenses:recurring,budgets};}
+function downloadBackup(){download(`paisa-backup-${isoToday()}.json`,JSON.stringify(backupData(),null,2),"application/json");toast("Backup downloaded");}
+async function restoreBackup(file){try{const data=JSON.parse(await file.text());if(data.app!=="Paisa Expense Tracker")throw new Error("This file is not a Paisa backup.");const insertRows=async(table,rows)=>{if(!Array.isArray(rows)||!rows.length)return;const clean=rows.map(({id,created_at,updated_at,...rest})=>({...rest,user_id:user.id}));const {error}=await supabase.from(table).insert(clean);if(error)throw error;};await insertRows("expenses",data.expenses);await insertRows("recurring_expenses",data.recurring_expenses);await insertRows("budgets",data.budgets);await loadAll();renderAll();toast("Backup restored. Existing records were kept.");}catch(e){toast(`Restore failed: ${e.message}`,true);}finally{$("restore-file").value="";}}
+function exportCSV(){const rows=[["Date","Amount INR","Category","Payment method","Description"],...expenses.map(e=>[e.expense_date,e.amount,e.category,e.payment_method||"",e.description||""])];const csv=rows.map(row=>row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");download(`paisa-transactions-${isoToday()}.csv`,"\ufeff"+csv,"text/csv;charset=utf-8");}
+function initYears(){const years=new Set([yearNow(),...expenses.map(e=>Number(e.expense_date.slice(0,4))),...recurring.map(r=>Number(r.start_date.slice(0,4)))]);$("report-year").innerHTML=[...years].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y}</option>`).join("");$("report-year").value=String(yearNow());}
+
+$("auth-toggle").addEventListener("click",()=>setAuthMode(authMode==="signin"?"signup":"signin"));
+$("auth-form").addEventListener("submit",async e=>{e.preventDefault();if(!supabase){setAuthMessage("Configure Supabase in js/config.js first.");return;}const email=$("auth-email").value.trim(),password=$("auth-password").value;$("auth-submit").disabled=true;setAuthMessage("Please wait…",false);const result=authMode==="signin"?await supabase.auth.signInWithPassword({email,password}):await supabase.auth.signUp({email,password});$("auth-submit").disabled=false;if(result.error){setAuthMessage(result.error.message);return;}if(authMode==="signup"&&!result.data.session){setAuthMessage("Account created. Check your email to confirm, then sign in.",false);}else{setAuthMessage("Signed in successfully.",false);}});
+$("signout-btn").addEventListener("click",async()=>{await supabase.auth.signOut();});
+$("theme-toggle").addEventListener("click",()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
+$("mobile-menu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+document.querySelectorAll(".nav-link[data-page]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
+$("quick-add").addEventListener("click",()=>{resetExpenseForm();openDialog("expense-dialog");});
+$("add-transaction").addEventListener("click",()=>{resetExpenseForm();openDialog("expense-dialog");});
+$("add-recurring").addEventListener("click",()=>{$("recurring-form").reset();$("recurring-id").value="";$("recurring-start").value=isoToday();$("recurring-active").checked=true;$("recurring-modal-title").textContent="Add recurring expense";openDialog("recurring-dialog");});
+$("add-budget").addEventListener("click",()=>{$("budget-form").reset();$("budget-month").value=monthNow();openDialog("budget-dialog");});
+$("expense-form").addEventListener("submit",saveExpense);$("recurring-form").addEventListener("submit",saveRecurring);$("budget-form").addEventListener("submit",saveBudget);
+document.querySelectorAll(".close-modal").forEach(b=>b.addEventListener("click",closeDialogs));
+$("dashboard-month").addEventListener("change",renderAll);["transaction-search","transaction-month","transaction-category"].forEach(id=>$(id).addEventListener(id==="transaction-search"?"input":"change",renderTransactionPage));
+$("report-year").addEventListener("change",renderReports);
+$("transaction-category").innerHTML='<option value="">All categories</option>'+CATEGORIES.map(c=>`<option>${escapeHtml(c)}</option>`).join();
+["expense-category","recurring-category","budget-category"].forEach(id=>fillCategorySelect(id));
+$("download-backup").addEventListener("click",downloadBackup);$("restore-file").addEventListener("change",e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);});
+$("export-csv").addEventListener("click",exportCSV);
+document.addEventListener("click",e=>{
+ const t=e.target;
+ if(t.dataset.editExpense)editExpense(t.dataset.editExpense);
+ if(t.dataset.deleteExpense)deleteExpense(t.dataset.deleteExpense);
+ if(t.dataset.editRecurring)editRecurring(t.dataset.editRecurring);
+ if(t.dataset.toggleRecurring)toggleRecurring(t.dataset.toggleRecurring);
+ if(t.dataset.deleteRecurring)deleteRecurring(t.dataset.deleteRecurring);
+ if(t.dataset.deleteBudget)deleteBudget(t.dataset.deleteBudget);
+});
+$("expense-date").value=isoToday();$("recurring-start").value=isoToday();$("budget-month").value=monthNow();
+initTheme();setAuthMode("signin");initSupabase();

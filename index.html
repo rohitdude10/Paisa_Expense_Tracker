@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="A personal expense tracker with monthly and annual reports.">
+  <title>Paisa — Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <main id="auth-view" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand brand-large"><span class="brand-mark">₹</span><span>Paisa</span></div>
+      <p class="eyebrow">YOUR PERSONAL FINANCE SPACE</p>
+      <h1 id="auth-title">Take control of your money.</h1>
+      <p class="muted">Track everyday spending, understand your habits, and plan with confidence.</p>
+      <form id="auth-form" class="stack">
+        <label>Email address<input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required></label>
+        <button id="auth-submit" class="btn btn-primary" type="submit">Sign in</button>
+      </form>
+      <button id="auth-toggle" class="text-button" type="button">New here? Create an account</button>
+      <p class="tiny muted">Your data is private to your account. Use a strong, unique password.</p>
+      <p id="auth-message" class="form-message" role="status"></p>
+    </section>
+    <div class="auth-art" aria-hidden="true">
+      <div class="art-orb orb-one"></div><div class="art-orb orb-two"></div>
+      <div class="art-note"><span>Monthly overview</span><strong>₹ 28,450</strong><small>Know where it goes.</small></div>
+    </div>
+  </main>
+
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">₹</span><span>Paisa</span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav-list">
+        <button class="nav-link active" data-page="dashboard"><span>▦</span> Overview</button>
+        <button class="nav-link" data-page="transactions"><span>↕</span> Transactions</button>
+        <button class="nav-link" data-page="recurring"><span>⟳</span> Recurring expenses</button>
+        <button class="nav-link" data-page="reports"><span>▥</span> Reports</button>
+        <button class="nav-link" data-page="budgets"><span>◎</span> Budgets</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-tip"><span class="tip-icon">✦</span><strong>Small steps add up.</strong><p>Review your spending regularly to make your money work better.</p></div>
+        <button id="signout-btn" class="nav-link signout"><span>↪</span> Sign out</button>
+      </div>
+    </aside>
+
+    <section class="main-area">
+      <header class="topbar">
+        <button id="mobile-menu" class="icon-btn mobile-only" aria-label="Open navigation">☰</button>
+        <div><p class="eyebrow" id="today-label">PERSONAL FINANCE</p><div class="top-title" id="page-heading">Overview</div></div>
+        <div class="top-actions">
+          <button id="theme-toggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">☼</button>
+          <div class="avatar" id="user-avatar">P</div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section id="page-dashboard" class="page active">
+          <div class="welcome-row">
+            <div><p class="eyebrow">YOUR MONEY, CLEARER</p><h1>Good to see you<span class="accent">.</span></h1><p class="muted">Here's how your spending is looking.</p></div>
+            <button class="btn btn-primary" id="quick-add">＋ Add expense</button>
+          </div>
+          <div class="filter-row">
+            <label class="inline-label">Month <input id="dashboard-month" type="month"></label>
+            <span class="sync-state" id="sync-state">● Cloud connected when signed in</span>
+          </div>
+          <div class="stat-grid">
+            <article class="stat-card stat-primary"><div class="stat-head"><span>Spent this month</span><span class="stat-icon">₹</span></div><strong class="stat-value" id="stat-month">₹0</strong><small id="stat-month-note">Daily transactions + recurring allocation</small></article>
+            <article class="stat-card"><div class="stat-head"><span>Spent today</span><span class="stat-icon">◷</span></div><strong class="stat-value" id="stat-today">₹0</strong><small>Recorded for today</small></article>
+            <article class="stat-card"><div class="stat-head"><span>Year to date</span><span class="stat-icon">↗</span></div><strong class="stat-value" id="stat-year">₹0</strong><small id="stat-year-note">Total for selected year</small></article>
+            <article class="stat-card"><div class="stat-head"><span>Daily average</span><span class="stat-icon">⌁</span></div><strong class="stat-value" id="stat-average">₹0</strong><small>Based on selected month</small></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel chart-panel"><div class="panel-heading"><div><h2>Spending breakdown</h2><p class="muted">Where your money went this month</p></div><span class="pill" id="category-count">0 categories</span></div><div class="donut-wrap"><canvas id="category-chart" aria-label="Expense by category"></canvas><div class="donut-center"><strong id="donut-total">₹0</strong><small>Total spent</small></div></div><div id="category-legend" class="category-legend"></div></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Monthly trend</h2><p class="muted">Daily + recurring costs</p></div></div><div class="chart-box"><canvas id="trend-chart" aria-label="Monthly expense trend"></canvas></div></article>
+          </div>
+          <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent transactions</h2><p class="muted">Your latest recorded expenses</p></div><button class="text-button" data-goto="transactions">View all →</button></div><div id="recent-list" class="transaction-list empty-state">No expenses yet. Add your first transaction.</div></article>
+        </section>
+
+        <section id="page-transactions" class="page">
+          <div class="page-intro"><div><p class="eyebrow">YOUR ACTIVITY</p><h1>Transactions</h1><p class="muted">Everyday spending, all in one place.</p></div><button class="btn btn-primary" id="add-transaction">＋ Add expense</button></div>
+          <div class="panel"><div class="toolbar"><input id="transaction-search" type="search" placeholder="Search description or category"><input id="transaction-month" type="month" aria-label="Filter by month"><select id="transaction-category"><option value="">All categories</option></select></div><div id="transaction-list" class="transaction-list empty-state">No transactions found.</div></div>
+        </section>
+
+        <section id="page-recurring" class="page">
+          <div class="page-intro"><div><p class="eyebrow">REPEATING COMMITMENTS</p><h1>Recurring expenses</h1><p class="muted">Keep track of regular monthly and annual costs.</p></div><button class="btn btn-primary" id="add-recurring">＋ Add recurring</button></div>
+          <div class="info-banner">Recurring expenses are included in reports as monthly equivalents. They are not inserted as daily transactions, so totals stay transparent.</div>
+          <div id="recurring-list" class="recurring-grid empty-state">No recurring expenses added yet.</div>
+        </section>
+
+        <section id="page-reports" class="page">
+          <div class="page-intro"><div><p class="eyebrow">ZOOM OUT</p><h1>Reports</h1><p class="muted">Understand your monthly and annual spending.</p></div><div class="report-controls"><select id="report-year" aria-label="Report year"></select><button class="btn btn-secondary" id="export-csv">Export CSV</button></div></div>
+          <div class="stat-grid report-stats"><article class="stat-card"><div class="stat-head"><span>Annual total</span><span class="stat-icon">₹</span></div><strong class="stat-value" id="report-total">₹0</strong><small>Daily + recurring expenses</small></article><article class="stat-card"><div class="stat-head"><span>Monthly average</span><span class="stat-icon">⌁</span></div><strong class="stat-value" id="report-average">₹0</strong><small>Annual total ÷ 12</small></article><article class="stat-card"><div class="stat-head"><span>Highest month</span><span class="stat-icon">↗</span></div><strong class="stat-value" id="report-high">—</strong><small id="report-high-note">No spending yet</small></article></div>
+          <div class="dashboard-grid"><article class="panel"><div class="panel-heading"><div><h2>Monthly comparison</h2><p class="muted">Total spend by month</p></div></div><div class="chart-box tall"><canvas id="annual-chart"></canvas></div></article><article class="panel"><div class="panel-heading"><div><h2>Category share</h2><p class="muted">Selected year</p></div></div><div class="chart-box tall"><canvas id="annual-category-chart"></canvas></div></article></div>
+          <article class="panel"><div class="panel-heading"><div><h2>Monthly summary</h2><p class="muted">Daily expenses plus monthly recurring equivalents</p></div></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Daily expenses</th><th>Recurring allocation</th><th>Total</th></tr></thead><tbody id="monthly-summary"></tbody></table></div></article>
+        </section>
+
+        <section id="page-budgets" class="page">
+          <div class="page-intro"><div><p class="eyebrow">SPEND WITH INTENTION</p><h1>Budgets</h1><p class="muted">Set monthly limits and keep an eye on progress.</p></div><button class="btn btn-primary" id="add-budget">＋ Set budget</button></div>
+          <div id="budget-list" class="budget-grid empty-state">No budgets set. Add a category limit to get started.</div>
+        </section>
+      </div>
+      <footer class="footer">Paisa · Your personal finance space <span>Data securely stored in your Supabase project</span></footer>
+    </section>
+  </div>
+
+  <dialog id="expense-dialog" class="modal">
+    <form id="expense-form" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">TRANSACTION</p><h2 id="expense-modal-title">Add expense</h2></div><button type="button" class="icon-btn close-modal" aria-label="Close">×</button></div>
+      <input type="hidden" id="expense-id">
+      <label>Amount (₹)<input id="expense-amount" type="number" min="0.01" step="0.01" placeholder="e.g. 250" required></label>
+      <div class="form-grid"><label>Category<select id="expense-category" required></select></label><label>Date<input id="expense-date" type="date" required></label></div>
+      <div class="form-grid"><label>Payment method<select id="expense-payment"><option>UPI</option><option>Cash</option><option>Credit card</option><option>Debit card</option><option>Net banking</option><option>Other</option></select></label><label>Description<input id="expense-description" maxlength="180" placeholder="e.g. Lunch with colleagues"></label></div>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button id="save-expense" class="btn btn-primary" type="submit">Save expense</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="recurring-dialog" class="modal">
+    <form id="recurring-form" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">REPEATING COST</p><h2 id="recurring-modal-title">Add recurring expense</h2></div><button type="button" class="icon-btn close-modal">×</button></div>
+      <input type="hidden" id="recurring-id">
+      <label>Name<input id="recurring-name" maxlength="100" placeholder="e.g. House rent" required></label>
+      <div class="form-grid"><label>Amount (₹)<input id="recurring-amount" type="number" min="0.01" step="0.01" required></label><label>Frequency<select id="recurring-frequency"><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label></div>
+      <div class="form-grid"><label>Category<select id="recurring-category"></select></label><label>Start date<input id="recurring-start" type="date" required></label></div>
+      <label class="check-label"><input id="recurring-active" type="checkbox" checked> Active recurring expense</label>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save recurring</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="budget-dialog" class="modal">
+    <form id="budget-form" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">MONTHLY LIMIT</p><h2>Set a budget</h2></div><button type="button" class="icon-btn close-modal">×</button></div>
+      <label>Category<select id="budget-category" required></select></label>
+      <div class="form-grid"><label>Monthly limit (₹)<input id="budget-limit" type="number" min="1" step="0.01" required></label><label>Month<input id="budget-month" type="month" required></label></div>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save budget</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="backup-dialog" class="modal">
+    <div class="modal-head"><div><p class="eyebrow">YOUR DATA</p><h2>Backup & restore</h2></div><button type="button" class="icon-btn close-modal">×</button></div>
+    <p class="muted">Download a JSON copy of your data, or restore a previous Paisa backup. Restoring adds records; it does not delete existing records.</p>
+    <div class="stack"><button id="download-backup" class="btn btn-primary">↓ Download JSON backup</button><label class="upload-label">Choose backup JSON<input id="restore-file" type="file" accept="application/json,.json"></label></div>
+    <p class="tiny muted">Keep backup files somewhere private. They contain your personal financial information.</p>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
