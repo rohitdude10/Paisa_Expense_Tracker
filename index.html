@@ -19,6 +19,7 @@
   <main id="auth-view" class="auth-shell">
     <section class="auth-card auth-card-modern">
       <div class="brand brand-large"><span class="brand-mark">₹</span><span>Paisa</span></div>
+      <div class="auth-mode-badge"><span></span> Personal finance, simplified</div>
       <div class="auth-intro">
         <p class="eyebrow">A CALMER WAY TO MANAGE MONEY</p>
         <h1 id="auth-title">Make every rupee <span class="auth-gradient-text">count.</span></h1>
@@ -50,6 +51,7 @@
         <div class="preview-months"><span>WEEK 1</span><span>WEEK 2</span><span>WEEK 3</span><span>WEEK 4</span></div>
       </div>
       <div class="preview-float preview-goal"><span class="float-icon">✦</span><div><small>SAVINGS GOAL</small><strong>Emergency fund</strong><small>₹ 18,000 of ₹ 30,000</small><div class="float-progress"><i></i></div></div><b>60%</b></div>
+      <div class="preview-float preview-insight"><span class="insight-icon">↘</span><div><small>WEEKLY INSIGHT</small><strong>Dining is down 12%</strong></div></div>
       <div class="art-footer"><span>Budgets that make sense.</span><span>Savings that feel possible.</span></div>
     </aside>
   </main>
@@ -136,7 +138,7 @@
         </section>
 
         <section id="page-reports" class="page">
-          <div class="page-intro"><div><p class="eyebrow">ZOOM OUT</p><h1>Reports</h1><p class="muted">Understand your monthly and annual spending.</p></div><div class="report-controls"><select id="report-year" aria-label="Report year"></select><button class="btn btn-secondary" id="export-csv">Export CSV</button></div></div>
+          <div class="page-intro"><div><p class="eyebrow">ZOOM OUT</p><h1>Reports</h1><p class="muted">Understand your monthly and annual spending.</p></div><div class="report-controls"><label class="report-year-label" for="report-year">Year<select id="report-year" aria-label="Select report year"></select></label><button class="btn btn-secondary" id="export-csv">Export CSV</button></div></div>
           <div class="stat-grid report-stats"><article class="stat-card"><div class="stat-head"><span>Annual expenses</span><span class="stat-icon">₹</span></div><strong class="stat-value" id="report-total">₹0</strong><small>Daily + recurring expenses</small></article><article class="stat-card"><div class="stat-head"><span>Monthly average</span><span class="stat-icon">⌁</span></div><strong class="stat-value" id="report-average">₹0</strong><small>Annual total ÷ 12</small></article><article class="stat-card"><div class="stat-head"><span>Highest month</span><span class="stat-icon">↗</span></div><strong class="stat-value" id="report-high">—</strong><small id="report-high-note">No spending yet</small></article></div>
           <div class="stat-grid report-stats analytics-stats"><article class="stat-card"><div class="stat-head"><span>Monthly income</span><span class="stat-icon">＋</span></div><strong class="stat-value" id="analytics-income">₹0</strong><small>From your profile settings</small></article><article class="stat-card"><div class="stat-head"><span>Selected month expenses</span><span class="stat-icon">↘</span></div><strong class="stat-value" id="analytics-expenses">₹0</strong><small id="analytics-expenses-note">—</small></article><article class="stat-card"><div class="stat-head"><span>Savings rate</span><span class="stat-icon">％</span></div><strong class="stat-value" id="analytics-savings-rate">—</strong><small id="analytics-savings-note">Income minus expenses</small></article><article class="stat-card"><div class="stat-head"><span>Month-end forecast</span><span class="stat-icon">◷</span></div><strong class="stat-value" id="analytics-forecast">—</strong><small id="analytics-forecast-note">Based on current spending pace</small></article></div>
           <div class="info-banner analytics-note">Income analytics use the monthly income saved in My profile. Add or update it there to calculate income-versus-expense and savings-rate estimates. Income is not yet tracked as individual transactions.</div>
