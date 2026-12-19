@@ -17,24 +17,41 @@
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
   <main id="auth-view" class="auth-shell">
-    <section class="auth-card">
+    <section class="auth-card auth-card-modern">
       <div class="brand brand-large"><span class="brand-mark">₹</span><span>Paisa</span></div>
-      <p class="eyebrow">YOUR PERSONAL FINANCE SPACE</p>
-      <h1 id="auth-title">Take control of your money.</h1>
-      <p class="muted">Track everyday spending, understand your habits, and plan with confidence.</p>
-      <form id="auth-form" class="stack">
+      <div class="auth-intro">
+        <p class="eyebrow">A CALMER WAY TO MANAGE MONEY</p>
+        <h1 id="auth-title">Make every rupee <span class="auth-gradient-text">count.</span></h1>
+        <p class="muted">A clearer picture of your money starts here. Track spending, build savings habits and stay ahead of upcoming bills — all in one simple space.</p>
+      </div>
+      <div class="auth-benefits" aria-label="App features">
+        <span><i>✓</i> Track everyday spending</span>
+        <span><i>✓</i> Plan budgets & savings</span>
+        <span><i>✓</i> Never miss a bill</span>
+      </div>
+      <form id="auth-form" class="stack auth-form-modern">
         <label>Email address<input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
         <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required></label>
-        <button id="auth-submit" class="btn btn-primary" type="submit">Sign in</button>
+        <button id="auth-submit" class="btn btn-primary auth-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
       </form>
-      <button id="auth-toggle" class="text-button" type="button">New here? Create an account</button>
-      <p class="tiny muted">Your data is private to your account. Use a strong, unique password.</p>
+      <button id="auth-toggle" class="text-button auth-toggle-modern" type="button">New here? Create an account</button>
       <p id="auth-message" class="form-message" role="status"></p>
+      <p class="auth-privacy"><span>⌑</span> Your financial data stays private to your account.</p>
     </section>
-    <div class="auth-art" aria-hidden="true">
-      <div class="art-orb orb-one"></div><div class="art-orb orb-two"></div>
-      <div class="art-note"><span>Monthly overview</span><strong>₹ 28,450</strong><small>Know where it goes.</small></div>
-    </div>
+
+    <aside class="auth-art auth-art-modern" aria-label="Paisa app preview">
+      <div class="auth-art-glow glow-a"></div><div class="auth-art-glow glow-b"></div>
+      <div class="art-topline"><span class="art-brand-dot">₹</span><span>YOUR MONEY, IN FOCUS</span><span class="art-live"><i></i> PERSONAL DASHBOARD</span></div>
+      <div class="art-copy"><p class="eyebrow">SPEND WITH CLARITY. SAVE WITH PURPOSE.</p><h2>Feel good about<br>where it goes.</h2><p>Small, thoughtful money moves add up to bigger things.</p></div>
+      <div class="preview-card preview-balance">
+        <div class="preview-card-top"><span>Monthly snapshot</span><span class="preview-pill">THIS MONTH</span></div>
+        <div class="preview-total">₹ 28,450</div><div class="preview-sub">Total spending <span>↓ Stay on track</span></div>
+        <div class="preview-bars"><i style="height:38%"></i><i style="height:55%"></i><i style="height:44%"></i><i style="height:72%"></i><i style="height:51%"></i><i style="height:88%"></i><i style="height:63%"></i><i style="height:76%"></i><i style="height:48%"></i><i style="height:67%"></i><i style="height:42%"></i><i style="height:58%"></i></div>
+        <div class="preview-months"><span>WEEK 1</span><span>WEEK 2</span><span>WEEK 3</span><span>WEEK 4</span></div>
+      </div>
+      <div class="preview-float preview-goal"><span class="float-icon">✦</span><div><small>SAVINGS GOAL</small><strong>Emergency fund</strong><small>₹ 18,000 of ₹ 30,000</small><div class="float-progress"><i></i></div></div><b>60%</b></div>
+      <div class="art-footer"><span>Budgets that make sense.</span><span>Savings that feel possible.</span></div>
+    </aside>
   </main>
 
   <div id="app-view" class="app-shell hidden">
@@ -47,6 +64,8 @@
         <button class="nav-link" data-page="recurring"><span>⟳</span> Recurring expenses</button>
         <button class="nav-link" data-page="reports"><span>▥</span> Reports</button>
         <button class="nav-link" data-page="budgets"><span>◎</span> Budgets</button>
+        <button class="nav-link" data-page="goals"><span>◉</span> Savings goals</button>
+        <button class="nav-link" data-page="bills"><span>▣</span> Bills & reminders</button>
         <button class="nav-link" data-page="profile"><span>♙</span> My profile</button>
       </nav>
       <div class="sidebar-bottom">
@@ -129,6 +148,17 @@
           <div id="budget-alert-summary" class="budget-alert-summary" aria-live="polite"></div>
           <div id="budget-list" class="budget-grid empty-state">No budgets set. Add a category limit to get started.</div>
         </section>
+        <section id="page-goals" class="page">
+          <div class="page-intro"><div><p class="eyebrow">SAVE WITH PURPOSE</p><h1>Savings goals</h1><p class="muted">Set a target, add contributions and track your progress.</p></div><button class="btn btn-primary" id="add-goal">＋ Create goal</button></div>
+          <div class="stat-grid report-stats"><article class="stat-card"><div class="stat-head"><span>Total target</span><span class="stat-icon">◎</span></div><strong class="stat-value" id="goals-target-total">₹0</strong><small>Across active goals</small></article><article class="stat-card"><div class="stat-head"><span>Saved so far</span><span class="stat-icon">₹</span></div><strong class="stat-value" id="goals-saved-total">₹0</strong><small>Recorded contributions</small></article><article class="stat-card"><div class="stat-head"><span>Remaining</span><span class="stat-icon">↗</span></div><strong class="stat-value" id="goals-remaining-total">₹0</strong><small>To reach all targets</small></article></div>
+          <div id="goals-list" class="recurring-grid empty-state">No savings goals yet. Create your first goal.</div>
+        </section>
+        <section id="page-bills" class="page">
+          <div class="page-intro"><div><p class="eyebrow">NEVER MISS A PAYMENT</p><h1>Bills & reminders</h1><p class="muted">Track upcoming bills, recurring payments and overdue items.</p></div><button class="btn btn-primary" id="add-bill">＋ Add bill</button></div>
+          <div class="stat-grid report-stats"><article class="stat-card"><div class="stat-head"><span>Due soon</span><span class="stat-icon">◷</span></div><strong class="stat-value" id="bills-due-soon">0</strong><small>Within next 7 days</small></article><article class="stat-card"><div class="stat-head"><span>Overdue</span><span class="stat-icon">!</span></div><strong class="stat-value" id="bills-overdue">0</strong><small>Payment date has passed</small></article><article class="stat-card"><div class="stat-head"><span>Upcoming amount</span><span class="stat-icon">₹</span></div><strong class="stat-value" id="bills-upcoming-total">₹0</strong><small>Pending bills in next 30 days</small></article></div>
+          <div class="panel"><div class="panel-heading"><div><h2>Payment reminders</h2><p class="muted">Bills due soon and overdue</p></div><button class="btn btn-secondary" id="enable-bill-notifications" type="button">Enable browser reminders</button></div><div id="bill-reminders" class="bill-reminders"></div></div>
+          <div class="panel bills-panel"><div class="panel-heading"><div><h2>All bills</h2><p class="muted">Mark a payment as paid to record it and advance recurring due dates.</p></div><select id="bill-status-filter" aria-label="Filter bills"><option value="all">All bills</option><option value="pending">Pending</option><option value="overdue">Overdue</option><option value="paid">Paid / inactive</option></select></div><div id="bills-list" class="bill-list empty-state">No bills added yet.</div></div>
+        </section>
         <section id="page-profile" class="page">
           <div class="page-intro"><div><p class="eyebrow">YOUR ACCOUNT</p><h1>My profile</h1><p class="muted">Manage your personal details and financial preferences.</p></div><span class="pill" id="profile-member-since">Account</span></div>
           <div class="profile-layout">
@@ -145,7 +175,7 @@
           </div>
           <div class="profile-bottom-grid">
             <article class="panel"><div class="panel-heading"><div><h2>Account security</h2><p class="muted">Password and sign-in controls.</p></div></div><p class="profile-help">Send a password reset link to your registered email address.</p><button class="btn btn-secondary" id="profile-reset-password" type="button">Send password reset email</button></article>
-            <article class="panel"><div class="panel-heading"><div><h2>Your data</h2><p class="muted">Keep a portable copy of your records.</p></div></div><p class="profile-help">Download your expenses, recurring items and budgets as a JSON backup.</p><button class="btn btn-secondary" id="profile-backup" type="button">↓ Download JSON backup</button></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Your data</h2><p class="muted">Keep a portable copy of your records.</p></div></div><p class="profile-help">Download your expenses, budgets, savings goals, contributions, bills and payment history as a JSON backup.</p><button class="btn btn-secondary" id="profile-backup" type="button">↓ Download JSON backup</button></article>
           </div>
         </section>
       </div>
@@ -186,6 +216,9 @@
     </form>
   </dialog>
 
+  <dialog id="goal-dialog" class="modal"><form id="goal-form" method="dialog"><div class="modal-head"><div><p class="eyebrow">SAVINGS PLAN</p><h2 id="goal-modal-title">Create savings goal</h2></div><button type="button" class="icon-btn close-modal">×</button></div><input type="hidden" id="goal-id"><label>Goal name<input id="goal-name" maxlength="100" placeholder="e.g. Emergency fund" required></label><div class="form-grid"><label>Target amount (₹)<input id="goal-target" type="number" min="1" step="0.01" required></label><label>Target date<input id="goal-date" type="date"></label></div><label>Description (optional)<input id="goal-description" maxlength="250" placeholder="What are you saving for?"></label><div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save goal</button></div></form></dialog>
+  <dialog id="contribution-dialog" class="modal"><form id="contribution-form" method="dialog"><div class="modal-head"><div><p class="eyebrow">ADD TO YOUR GOAL</p><h2>Add contribution</h2></div><button type="button" class="icon-btn close-modal">×</button></div><input type="hidden" id="contribution-goal-id"><p class="muted" id="contribution-goal-name"></p><label>Amount (₹)<input id="contribution-amount" type="number" min="0.01" step="0.01" required></label><div class="form-grid"><label>Date<input id="contribution-date" type="date" required></label><label>Note<input id="contribution-note" maxlength="160" placeholder="Optional"></label></div><div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button class="btn btn-primary" type="submit">Add contribution</button></div></form></dialog>
+  <dialog id="bill-dialog" class="modal"><form id="bill-form" method="dialog"><div class="modal-head"><div><p class="eyebrow">PAYMENT TRACKER</p><h2 id="bill-modal-title">Add bill</h2></div><button type="button" class="icon-btn close-modal">×</button></div><input type="hidden" id="bill-id"><label>Bill name<input id="bill-name" maxlength="100" placeholder="e.g. Electricity" required></label><div class="form-grid"><label>Amount (₹)<input id="bill-amount" type="number" min="0.01" step="0.01" required></label><label>Category<select id="bill-category"></select></label></div><div class="form-grid"><label>Next due date<input id="bill-due-date" type="date" required></label><label>Frequency<select id="bill-frequency"><option value="once">One time</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></label></div><div class="form-grid"><label>Remind me (days before)<input id="bill-reminder-days" type="number" min="0" max="30" value="3"></label><label>Notes<input id="bill-notes" maxlength="200" placeholder="Optional"></label></div><label class="check-label"><input id="bill-active" type="checkbox" checked> Active bill</label><div class="modal-actions"><button type="button" class="btn btn-secondary close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save bill</button></div></form></dialog>
   <dialog id="backup-dialog" class="modal">
     <div class="modal-head"><div><p class="eyebrow">YOUR DATA</p><h2>Backup & restore</h2></div><button type="button" class="icon-btn close-modal">×</button></div>
     <p class="muted">Download a JSON copy of your data, or restore a previous Paisa backup. Restoring adds records; it does not delete existing records.</p>
