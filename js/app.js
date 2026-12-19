@@ -14,7 +14,7 @@ const yearNow = () => Number(isoToday().slice(0,4));
 const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
 const escapeHtml = (s="") => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let supabase = null, user = null, expenses = [], recurring = [], budgets = [], profile = null, goals = [], goalContributions = [], bills = [], billPayments = [];
-let categoryChart = null, trendChart = null, annualChart = null, annualCategoryChart = null;
+let categoryChart = null, trendChart = null, annualChart = null, annualCategoryChart = null, incomeExpenseChart = null, forecastChart = null;
 let authMode = "signin", activePage = "dashboard";
 
 function toast(message, error=false){const el=document.createElement("div");el.className="toast"+(error?" error":"");el.textContent=message;$("toast-region").append(el);setTimeout(()=>el.remove(),3600);}
@@ -113,15 +113,55 @@ function renderRecurring(){
  const list=$("recurring-list");list.classList.toggle("empty-state",!recurring.length);
  list.innerHTML=recurring.length?recurring.map(r=>`<article class="recurring-card"><div class="recurring-top"><div><strong>${escapeHtml(r.name)}</strong><p class="subtle-line">${escapeHtml(r.category)} · ${r.frequency==="annual"?"Annual":"Monthly"}</p></div><span class="badge">${r.is_active?"Active":"Paused"}</span></div><div class="recurring-amount">${money(r.amount)}<span class="subtle-line"> / ${r.frequency==="annual"?"year":"month"}</span></div><p class="subtle-line">Monthly equivalent: ${money(Number(r.amount)/(r.frequency==="annual"?12:1))}</p><div class="row-actions" style="margin-top:14px"><button class="mini-btn" data-edit-recurring="${r.id}">Edit</button><button class="mini-btn" data-toggle-recurring="${r.id}">${r.is_active?"Pause":"Activate"}</button><button class="mini-btn" data-delete-recurring="${r.id}">Delete</button></div></article>`).join():"No recurring expenses added yet.";
 }
+function monthBefore(month){const [y,m]=month.split("-").map(Number);return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,"0")}`;}
+function monthSpendParts(month){return {daily:dailyForMonth(month),recurring:recurringForMonth(month),total:totalForMonth(month)};}
+function forecastCurrentMonth(){
+ const month=monthNow(),parts=monthSpendParts(month),[year,monthNumber]=month.split("-").map(Number);
+ const elapsed=Math.max(1,Math.min(new Date().getDate(),new Date(year,monthNumber,0).getDate()));
+ const days=new Date(year,monthNumber,0).getDate();
+ return {value:(parts.daily/elapsed)*days+parts.recurring,parts,elapsed,days};
+}
+function spendingAnomalies(month){
+ const prior=[1,2,3].map(offset=>{let m=month;for(let i=0;i<offset;i++)m=monthBefore(m);return m;});
+ const current=categoryTotalsForMonth(month),results=[];
+ for(const [category,amount] of Object.entries(current)){
+  const history=prior.map(m=>categoryTotalsForMonth(m)[category]||0);
+  const activeHistory=history.filter(v=>v>0);
+  if(activeHistory.length<2)continue;
+  const average=history.reduce((a,b)=>a+b,0)/history.length;
+  if(average>=250 && amount>average*1.5 && amount-average>=500){
+   results.push({category,amount,average,change:(amount/average-1)*100});
+  }
+ }
+ return results.sort((a,b)=>b.change-a.change).slice(0,5);
+}
 function renderReports(){
  const year=Number($("report-year").value||yearNow()),months=yearMonthlyTotals(year),total=months.reduce((a,b)=>a+b,0),high=Math.max(...months),highIndex=months.indexOf(high);
+ const income=Number(profile?.monthly_income)||0,selectedMonth=year===yearNow()?monthNow():`${year}-12`,selectedParts=monthSpendParts(selectedMonth),savings=income-selectedParts.total,savingsRate=income>0?savings/income*100:null;
  $("report-total").textContent=money(total);$("report-average").textContent=money(total/12);$("report-high").textContent=high?money(high):"—";$("report-high-note").textContent=high?new Date(year,highIndex,1).toLocaleDateString("en-IN",{month:"long"}):"No spending yet";
+ $("analytics-income").textContent=income?money(income):"Not set";
+ $("analytics-expenses").textContent=money(selectedParts.total);
+ $("analytics-expenses-note").textContent=`${monthLabel(selectedMonth)} · daily + recurring`;
+ $("analytics-savings-rate").textContent=savingsRate===null?"—":`${savingsRate.toFixed(1)}%`;
+ $("analytics-savings-note").textContent=income?`${money(savings)} ${savings>=0?"surplus":"deficit"} for ${monthLabel(selectedMonth)}`:"Add monthly income in My profile";
+ const forecast=forecastCurrentMonth();
+ $("analytics-forecast").textContent=year===yearNow()?money(forecast.value):"—";
+ $("analytics-forecast-note").textContent=year===yearNow()?`At current pace · ${forecast.elapsed}/${forecast.days} days elapsed`:`Forecast available for ${yearNow()}`;
  if(annualChart)annualChart.destroy();
  annualChart=new Chart($("annual-chart"),{type:"bar",data:{labels:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],datasets:[{label:"Expenses",data:months,backgroundColor:"#65c99b",borderRadius:7,maxBarThickness:28}]},options:{...chartDefaults(),scales:{x:{grid:{display:false},ticks:{color:"#91a0b5"}},y:{grid:{color:"rgba(145,160,181,.12)"},ticks:{color:"#91a0b5",callback:v=>money(v)}}}}});
  const cats=yearCategoryTotals(year),labels=Object.keys(cats).filter(k=>cats[k]>0),vals=labels.map(k=>cats[k]);
  if(annualCategoryChart)annualCategoryChart.destroy();
  annualCategoryChart=new Chart($("annual-category-chart"),{type:"doughnut",data:{labels,datasets:[{data:vals,backgroundColor:labels.map(k=>CATEGORY_META[k]?.[1]||"#9aa8b8"),borderWidth:0}]},options:{...chartDefaults(),cutout:"68%"}});
- $("monthly-summary").innerHTML=months.map((v,i)=>{const m=`${year}-${String(i+1).padStart(2,"0")}`,daily=dailyForMonth(m),rec=recurringForMonth(m);return `<tr><td>${new Date(year,i,1).toLocaleDateString("en-IN",{month:"long"})}</td><td>${money(daily)}</td><td>${money(rec)}</td><td>${money(v)}</td></tr>`;}).join("");
+ if(incomeExpenseChart)incomeExpenseChart.destroy();
+ incomeExpenseChart=new Chart($("income-expense-chart"),{type:"bar",data:{labels:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],datasets:[{label:"Income (profile estimate)",data:Array(12).fill(income),backgroundColor:"rgba(101,201,155,.72)",borderRadius:6},{label:"Expenses",data:months,backgroundColor:"rgba(229,139,114,.78)",borderRadius:6}]},options:{...chartDefaults(),plugins:{...chartDefaults().plugins,legend:{display:true,labels:{color:"#91a0b5",usePointStyle:true,boxWidth:8}}},scales:{x:{grid:{display:false},ticks:{color:"#91a0b5"}},y:{grid:{color:"rgba(145,160,181,.12)"},ticks:{color:"#91a0b5",callback:v=>money(v)}}}}});
+ const historyMonths=Array.from({length:6},(_,i)=>{let m=monthNow();for(let j=0;j<5-i;j++)m=monthBefore(m);return m;});
+ const historyActual=historyMonths.map(m=>totalForMonth(m));
+ const forecastData=historyMonths.map((m,i)=>i===5?forecast.value:null);
+ if(forecastChart)forecastChart.destroy();
+ forecastChart=new Chart($("forecast-chart"),{type:"line",data:{labels:historyMonths.map(m=>new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN",{month:"short",year:"2-digit"})),datasets:[{label:"Actual spending",data:historyActual,borderColor:"#65c99b",backgroundColor:"rgba(101,201,155,.12)",fill:true,tension:.3,pointRadius:3},{label:"Current month forecast",data:forecastData,borderColor:"#e9b45c",backgroundColor:"#e9b45c",borderDash:[6,4],pointRadius:5,spanGaps:false}]},options:{...chartDefaults(),plugins:{...chartDefaults().plugins,legend:{display:true,labels:{color:"#91a0b5",usePointStyle:true,boxWidth:8}}},scales:{x:{grid:{display:false},ticks:{color:"#91a0b5"}},y:{grid:{color:"rgba(145,160,181,.12)"},ticks:{color:"#91a0b5",callback:v=>money(v)}}}}});
+ const anomalies=spendingAnomalies(selectedMonth);$("anomaly-subtitle").textContent=`${monthLabel(selectedMonth)} compared with the previous 3 months`;
+ $("anomaly-list").innerHTML=anomalies.length?anomalies.map(a=>`<div class="anomaly-item"><div><strong>${escapeHtml(a.category)}</strong><p class="subtle-line">${money(a.amount)} this month · average ${money(a.average)} over previous 3 months</p></div><span class="anomaly-change">↑ ${Math.round(a.change)}%</span></div>`).join(""):'<p class="muted tiny">No unusual spending detected, or there is not enough history yet. An alert requires at least two prior months of category activity and a 50%+ increase of at least ₹500.</p>';
+ $("monthly-summary").innerHTML=months.map((v,i)=>{const m=`${year}-${String(i+1).padStart(2,"0")}`,prev=monthBefore(m),daily=dailyForMonth(m),rec=recurringForMonth(m),previous=totalForMonth(prev),change=previous>0?(v-previous)/previous*100:null,rate=income>0?(income-v)/income*100:null;return `<tr><td>${new Date(year,i,1).toLocaleDateString("en-IN",{month:"long"})}</td><td>${money(v)}</td><td>${money(previous)}</td><td class="${change===null?"":change>0?"analytics-negative":"analytics-positive"}">${change===null?"—":`${change>0?"+":""}${change.toFixed(1)}%`}</td><td>${income?money(income):"—"}</td><td>${rate===null?"—":`${rate.toFixed(1)}%`}</td></tr>`;}).join("");
 }
 function budgetSpent(b){return expenses.filter(e=>e.expense_date?.startsWith(b.month)&&e.category===b.category).reduce((sum,e)=>sum+Number(e.amount),0);}
 function budgetStatus(spent,limit){const pct=limit>0?spent/limit*100:0;return {pct,status:pct>100?"over":pct>=80?"warning":"healthy"};}
